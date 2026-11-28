@@ -67,7 +67,11 @@ export function TakeAssessment() {
   useEffect(() => {
     if (!proctor || started.current) return;
     started.current = true;
-    api.post(`/student/assessments/${id}/start`).then(({ data }) => {
+    proctor.snapshot().then((photo) => {
+      const body = new FormData();
+      body.append("photo", photo, "me.jpg");
+      return api.post(`/student/assessments/${id}/start`, body);
+    }).then(({ data }) => {
       offset.current = new Date(data.server_now).getTime() - Date.now();
       setState(data);
       setAnswers(data.answers || {});
@@ -143,7 +147,15 @@ export function TakeAssessment() {
     return () => clearInterval(t);
   }, [api, state]);
 
-  if (error) return <div className="mx-auto max-w-xl p-10"><ErrorBox error={error} /><Button variant="outline" className="mt-4" onClick={() => navigate(-1)}>Go back</Button></div>;
+  if (error) return (
+    <div className="mx-auto max-w-xl p-10" data-testid="assessment-start-error">
+      <ErrorBox error={error} />
+      <div className="mt-4 flex gap-3">
+        <Button variant="outline" onClick={() => navigate(-1)}>Go back</Button>
+        {/profile photo/i.test(error) && <Button asChild className="bg-[#0f1f4b]" data-testid="assessment-open-profile"><Link to="/student/profile">Open my profile</Link></Button>}
+      </div>
+    </div>
+  );
   if (!proctor) return <ProctorGate onReady={setProctor} onCancel={() => navigate(-1)} />;
   if (!state) return <div className="mx-auto max-w-3xl p-10"><LoadingBlock rows={6} /></div>;
   const qs = state.assessment.questions;

@@ -38,7 +38,7 @@ export function NotificationsPage() {
   );
 }
 
-const loadRazorpay = () => new Promise((resolve) => {
+export const loadRazorpay = () => new Promise((resolve) => {
   if (window.Razorpay) return resolve(true);
   const s = document.createElement("script");
   s.src = "https://checkout.razorpay.com/v1/checkout.js";

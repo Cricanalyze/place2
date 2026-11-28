@@ -1,15 +1,17 @@
 import json
 import logging
+import uuid
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
 import requests
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+import face
 from core import db, now, new_id, require_role, notify, notify_org, check_eligibility, public_question, grade, audit
-from storage import put_object, APP_NAME
+from storage import put_object, get_object, APP_NAME
 
 logger = logging.getLogger("placemate")
 router = APIRouter(prefix="/api/student")
@@ -18,7 +20,9 @@ GRACE = timedelta(seconds=30)
 MAX_PHOTO_BYTES = 2 * 1024 * 1024
 MALPRACTICE = {"multiple_faces": "Another person was detected on camera", "no_face": "Moved out of the camera view",
                "looking_away": "Looked away from the screen", "voice": "A voice was detected by the microphone",
-               "camera_off": "The camera was turned off", "mic_off": "The microphone was turned off"}
+               "camera_off": "The camera was turned off", "mic_off": "The microphone was turned off",
+               "phone": "A mobile phone was detected on camera", "tab_switch": "Switched to another tab or window",
+               "fullscreen_exit": "Left full screen"}
 
 
 def _dt(s):
@@ -68,6 +72,53 @@ async def update_profile(body: ProfileIn, member: dict = Depends(student_only)):
     await db.students.update_one({"id": s["id"]}, {"$set": {**data, "updated_at": now()}})
     await db.users.update_one({"user_id": member["user_id"]}, {"$set": {"name": data["name"]}})
     return {"ok": True}
+
+
+@router.post("/profile/photo")
+async def set_photo(photo: UploadFile = File(...), member: dict = Depends(student_only)):
+    sid = member["org_id"]
+    data = await photo.read(5 * 1024 * 1024 + 1)
+    if len(data) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="The photo must be under 5 MB")
+    try:
+        jpeg, vec = await run_in_threadpool(face.prepare, data)
+    except face.FaceError as e:
+        raise HTTPException(status_code=422, detail=str(e)) from e
+    ref = await db.student_faces.find_one({"student_id": sid}, {"_id": 0, "embedding": 1})
+    if ref and not face.same_person(vec, ref["embedding"]):
+        await audit(member, "profile_photo_rejected", sid)
+        raise HTTPException(status_code=422, detail="This photo does not look like the same person as your current profile photo, so it was not changed.")
+    path = (await run_in_threadpool(put_object, f"{APP_NAME}/faces/{sid}/{uuid.uuid4()}.jpg", jpeg, "image/jpeg"))["path"]
+    ts = now()
+    await db.student_faces.update_one({"student_id": sid}, {"$set": {"embedding": vec, "path": path, "updated_at": ts},
+                                                            "$setOnInsert": {"created_at": ts}}, upsert=True)
+    await db.students.update_one({"id": sid}, {"$set": {"photo_at": ts}})
+    await audit(member, "profile_photo_changed" if ref else "profile_photo_added", sid)
+    return {"photo_at": ts}
+
+
+@router.get("/profile/photo")
+async def get_photo(member: dict = Depends(student_only)):
+    ref = await db.student_faces.find_one({"student_id": member["org_id"]}, {"_id": 0, "path": 1})
+    if not ref:
+        raise HTTPException(status_code=404, detail="No profile photo yet")
+    data, _ = await run_in_threadpool(get_object, ref["path"])
+    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+async def verify_identity(member: dict, photo: Optional[UploadFile]):
+    ref = await db.student_faces.find_one({"student_id": member["org_id"]}, {"_id": 0, "embedding": 1})
+    if not ref:
+        raise HTTPException(status_code=403, detail="Add a profile photo before taking a test. It is used to check that it is really you.")
+    if photo is None:
+        raise HTTPException(status_code=422, detail="A camera photo is required for the identity check")
+    try:
+        _, vec = await run_in_threadpool(face.prepare, await photo.read(MAX_PHOTO_BYTES + 1))
+    except face.FaceError as e:
+        raise HTTPException(status_code=422, detail=f"Identity check failed: {e}") from e
+    if not face.same_person(vec, ref["embedding"]):
+        await audit(member, "assessment_identity_failed", member["org_id"])
+        raise HTTPException(status_code=403, detail="Identity check failed: your face does not match your profile photo, so the test was not started.")
 
 
 async def _companies(ids):
@@ -137,7 +188,7 @@ async def finalize(attempt, assessment, answers, auto, user_id, flag: Optional[d
 def attempt_public(a: dict) -> dict:
     return {k: a.get(k) for k in ("id", "assessment_id", "job_id", "status", "started_at", "deadline_at", "submitted_at",
                                   "score", "total", "pct", "passed", "auto_submitted", "pending_manual", "attempt_no",
-                                  "malpractice", "malpractice_reason", "malpractice_at")}
+                                  "malpractice", "malpractice_reason", "malpractice_at", "malpractice_cleared")}
 
 
 def assessment_available(a: dict) -> Optional[str]:
@@ -167,7 +218,7 @@ async def job_state(s: dict, job: dict, user_id: str) -> dict:
                                                   "negative_fraction", "start_at", "end_at", "attempt_limit", "status")}
         summary.update(num_questions=len(qs), total_marks=sum(float(q.get("marks") or 1) for q in qs),
                        unavailable_reason=assessment_available(assessment))
-    used = len(attempts)
+    used = sum(1 for a in attempts if not a.get("voided"))
     limit = int(assessment.get("attempt_limit") or 1) if assessment else 0
     in_progress = next((a["id"] for a in attempts if a["status"] == "in_progress"), None)
     can_apply = not reasons and not app and (not job.get("assessment_required") or passed)
@@ -187,7 +238,7 @@ async def job_detail(job_id: str, member: dict = Depends(student_only)):
 
 
 @router.post("/assessments/{assessment_id}/start")
-async def start_assessment(assessment_id: str, member: dict = Depends(student_only)):
+async def start_assessment(assessment_id: str, photo: Optional[UploadFile] = File(None), member: dict = Depends(student_only)):
     s = member["org"]
     a = await db.assessments.find_one({"id": assessment_id}, {"_id": 0})
     job = await db.jobs.find_one({"id": a["job_id"]}, {"_id": 0}) if a else None
@@ -200,13 +251,15 @@ async def start_assessment(assessment_id: str, member: dict = Depends(student_on
     if why:
         raise HTTPException(status_code=400, detail=why)
     state = await job_state(s, job, member["user_id"])
-    if state["in_progress_attempt"]:
-        attempt = await db.attempts.find_one({"id": state["in_progress_attempt"]}, {"_id": 0})
-    else:
+    if not state["in_progress_attempt"]:
         if state["passed"]:
             raise HTTPException(status_code=400, detail="You have already passed this assessment")
         if state["attempts_left"] <= 0:
             raise HTTPException(status_code=403, detail="No attempts left for this assessment")
+    await verify_identity(member, photo)
+    if state["in_progress_attempt"]:
+        attempt = await db.attempts.find_one({"id": state["in_progress_attempt"]}, {"_id": 0})
+    else:
         t = datetime.now(timezone.utc)
         deadline = t + timedelta(minutes=int(a["duration_min"]))
         if a.get("end_at"):

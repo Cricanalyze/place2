@@ -143,9 +143,17 @@ export function AssessmentBuilder() {
   );
 }
 
-function MalpracticeNote({ t }) {
+function MalpracticeNote({ t, onCleared }) {
   const api = useApi();
   const [src, setSrc] = useState(null);
+  const [asking, setAsking] = useState(false);
+  const clear = async () => {
+    try {
+      await api.post(`/company/attempts/${t.id}/malpractice/clear`);
+      toast.success("Flag cleared. The student can retake the test.");
+      onCleared();
+    } catch (e) { toast.error(errMsg(e)); }
+  };
   const show = async () => {
     try {
       const res = await api.get(`/company/attempts/${t.id}/malpractice-photo`, { responseType: "blob" });
@@ -158,12 +166,19 @@ function MalpracticeNote({ t }) {
       {t.malpractice_photo && !src && <Button variant="link" size="sm" className="h-auto p-0 text-xs text-red-800 underline" onClick={show} data-testid="attempt-malpractice-photo-button">View photo of the moment</Button>}
       {!t.malpractice_photo && <p className="mt-1">No photo was captured.</p>}
       {src && <img src={src} alt={`${t.student_name} when the test was stopped`} className="mt-2 w-full rounded-md" data-testid="attempt-malpractice-photo" />}
+      {t.malpractice_cleared ? <p className="mt-2 font-medium text-slate-700" data-testid="attempt-flag-cleared">Flag cleared by {t.malpractice_cleared_by} on {fmtDateTime(t.malpractice_cleared_at)}. This attempt no longer counts.</p>
+        : asking ? (
+          <div className="mt-2 rounded-md bg-white p-2 text-slate-700" data-testid="attempt-clear-confirm">
+            <p>Clear this flag? The attempt will stop counting and the student can retake the test.</p>
+            <div className="mt-2 flex gap-2"><Button size="sm" className="h-7 bg-[#0f1f4b] text-xs" onClick={clear} data-testid="attempt-clear-flag-confirm">Yes, clear flag</Button><Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setAsking(false)}>Cancel</Button></div>
+          </div>
+        ) : <Button variant="outline" size="sm" className="mt-2 h-7 text-xs" onClick={() => setAsking(true)} data-testid="attempt-clear-flag-button">Clear flag after review</Button>}
     </div>
   );
 }
 
 function AttemptsSheet({ a, onClose }) {
-  const { data, loading, error } = useFetch(a ? `/company/assessments/${a.id}/attempts` : null, [a?.id]);
+  const { data, loading, error, reload } = useFetch(a ? `/company/assessments/${a.id}/attempts` : null, [a?.id]);
   return (
     <Sheet open={!!a} onOpenChange={(o) => !o && onClose()}>
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
@@ -171,8 +186,8 @@ function AttemptsSheet({ a, onClose }) {
         <div className="mt-6"><DataState loading={loading} error={error} empty={!data?.length} emptyTitle="No attempts yet">
           <div className="divide-y rounded-lg border">{data?.map((t) => (
             <div key={t.id} className="px-4 py-2.5 text-sm" data-testid="company-attempt-row">
-              <div className="flex items-center justify-between"><span>{t.student_name}<span className="block text-xs text-muted-foreground">#{t.attempt_no} · {fmtDateTime(t.submitted_at || t.started_at)}</span></span><span className="flex items-center gap-2 tabular-nums">{t.pct ?? "—"}% <StatusBadge status={t.malpractice ? "malpractice" : t.status === "submitted" ? (t.passed ? "passed" : "failed") : t.status} /></span></div>
-              {t.malpractice && <MalpracticeNote t={t} />}
+              <div className="flex items-center justify-between"><span>{t.student_name}<span className="block text-xs text-muted-foreground">#{t.attempt_no} · {fmtDateTime(t.submitted_at || t.started_at)}</span></span><span className="flex items-center gap-2 tabular-nums">{t.pct ?? "—"}% <StatusBadge status={t.malpractice_cleared ? "flag_cleared" : t.malpractice ? "malpractice" : t.status === "submitted" ? (t.passed ? "passed" : "failed") : t.status} /></span></div>
+              {t.malpractice && <MalpracticeNote t={t} onCleared={reload} />}
             </div>
           ))}</div>
         </DataState></div>

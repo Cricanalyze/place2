@@ -2,6 +2,7 @@
 import json
 
 import pytest
+from conftest import asset, start_test
 
 AID, JOB, SID = "demo-assessment", "demo-job", "test-student-1"
 JPEG = b"\xff\xd8\xff\xe0" + b"TEST_photo" * 20 + b"\xff\xd9"
@@ -14,8 +15,8 @@ def fresh(mongo):
     mongo.attempts.delete_many({"assessment_id": AID, "student_id": SID})
 
 
-def start(student):
-    r = student.post(f"/student/assessments/{AID}/start")
+def start(student, face="face.jpg"):
+    r = start_test(student, AID, face)
     assert r.status_code == 200, r.text
     return r.json()["attempt"]["id"]
 
@@ -97,3 +98,72 @@ def test_other_students_attempt_is_hidden(student, new_user):
     stranger = new_user("proctor")
     assert stranger.post(f"/student/attempts/{at}/malpractice", data={"reason": "voice"}).status_code in (403, 404)
     assert student.post(f"/student/attempts/{at}/save", json={"answers": {}}).status_code == 200
+
+
+def test_new_reasons_are_recorded(student, mongo):
+    for reason, text in (("phone", "A mobile phone was detected on camera"), ("tab_switch", "Switched to another tab or window"),
+                         ("fullscreen_exit", "Left full screen")):
+        mongo.attempts.delete_many({"assessment_id": AID, "student_id": SID})
+        d = stop(student, start(student), reason, {"dq1": "b"}).json()
+        assert d["malpractice"] is True and d["malpractice_reason"] == text and d["passed"] is False
+
+
+def test_identity_check_blocks_other_people(student, mongo):
+    assert student.post(f"/student/assessments/{AID}/start").status_code == 422
+    other = start_test(student, AID, "face_other.jpg")
+    assert other.status_code == 403 and "does not match your profile photo" in other.json()["detail"]
+    assert start_test(student, AID, "no_face.jpg").status_code == 422
+    assert student.post(f"/student/assessments/{AID}/start", files={"photo": ("me.jpg", b"not an image", "image/jpeg")}).status_code == 422
+    assert mongo.attempts.count_documents({"assessment_id": AID, "student_id": SID}) == 0
+    at = start(student, "face_same.jpg")
+    assert start_test(student, AID, "face_other.jpg").status_code == 403
+    assert start_test(student, AID).json()["attempt"]["id"] == at
+
+
+def test_no_profile_photo_means_no_test(student, mongo):
+    ref = mongo.student_faces.find_one({"student_id": SID})
+    mongo.student_faces.delete_one({"student_id": SID})
+    try:
+        r = start_test(student, AID)
+        assert r.status_code == 403 and "profile photo" in r.json()["detail"]
+        assert student.get("/student/profile/photo").status_code == 404
+    finally:
+        mongo.student_faces.insert_one(ref)
+    assert mongo.attempts.count_documents({"assessment_id": AID, "student_id": SID}) == 0
+
+
+def test_profile_photo_changes_only_for_same_person(student, company, mongo):
+    upload = lambda name: student.post("/student/profile/photo", files={"photo": (name, asset(name), "image/jpeg")})  # noqa: E731
+    before = mongo.student_faces.find_one({"student_id": SID})["path"]
+    other = upload("face_other.jpg")
+    assert other.status_code == 422 and "same person" in other.json()["detail"]
+    assert upload("no_face.jpg").status_code == 422
+    assert student.post("/student/profile/photo", files={"photo": ("x.jpg", b"junk", "image/jpeg")}).status_code == 422
+    assert mongo.student_faces.find_one({"student_id": SID})["path"] == before
+    assert upload("face_same.jpg").status_code == 200
+    assert mongo.student_faces.find_one({"student_id": SID})["path"] != before
+    assert upload("face.jpg").status_code == 200
+    photo = student.get("/student/profile/photo")
+    assert photo.status_code == 200 and photo.headers["content-type"] == "image/jpeg" and photo.content[:3] == b"\xff\xd8\xff"
+    assert "face_embedding" not in student.get("/student/profile").json() and student.get("/student/profile").json()["photo_at"]
+    assert company.get("/student/profile/photo").status_code == 403
+
+
+def test_company_clears_flag_and_student_can_retake(student, company, college, mongo):
+    limit = mongo.assessments.find_one({"id": AID})["attempt_limit"]
+    at = start(student)
+    stop(student, at, "voice", {"dq1": "b"})
+    assert student.get(f"/student/jobs/{JOB}").json()["attempts_left"] == limit - 1
+    assert student.post(f"/company/attempts/{at}/malpractice/clear").status_code == 403
+    assert college.post(f"/company/attempts/{at}/malpractice/clear").status_code == 403
+    assert company.post(f"/company/attempts/{at}/malpractice/clear").status_code == 200
+    assert company.post(f"/company/attempts/{at}/malpractice/clear").status_code == 404
+    job = student.get(f"/student/jobs/{JOB}").json()
+    assert job["attempts_left"] == limit and job["attempts"][0]["malpractice_cleared"] is True and job["passed"] is False
+    row = next(a for a in company.get("/company/assessments").json() if a["id"] == AID)
+    assert row["flagged"] == 0
+    seen = next(t for t in company.get(f"/company/assessments/{AID}/attempts").json() if t["id"] == at)
+    assert seen["malpractice_cleared"] is True and seen["malpractice_cleared_by"] and seen["voided"] is True
+    assert any(n["title"] == "Malpractice flag cleared" for n in student.get("/notifications").json()["items"])
+    second = start(student)
+    assert second != at and student.get(f"/student/attempts/{second}").json()["attempt_no"] == 2

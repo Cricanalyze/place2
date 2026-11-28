@@ -241,7 +241,7 @@ async def list_assessments(member: dict = Depends(company)):
     for a in items:
         a["attempts"] = await db.attempts.count_documents({"assessment_id": a["id"], "status": "submitted"})
         a["passed"] = await db.attempts.count_documents({"assessment_id": a["id"], "status": "submitted", "passed": True})
-        a["flagged"] = await db.attempts.count_documents({"assessment_id": a["id"], "malpractice": True})
+        a["flagged"] = await db.attempts.count_documents({"assessment_id": a["id"], "malpractice": True, "malpractice_cleared": {"$ne": True}})
     return items
 
 
@@ -252,6 +252,23 @@ async def malpractice_photo(attempt_id: str, member: dict = Depends(company)):
         raise HTTPException(status_code=404, detail="Photo not found")
     data, _ = await run_in_threadpool(get_object, t["malpractice_photo"])
     return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/attempts/{attempt_id}/malpractice/clear")
+async def clear_malpractice(attempt_id: str, member: dict = Depends(company)):
+    ts = now()
+    t = await db.attempts.find_one_and_update(
+        {"id": attempt_id, "company_id": member["org_id"], "malpractice": True, "malpractice_cleared": {"$ne": True}},
+        {"$set": {"malpractice_cleared": True, "voided": True, "malpractice_cleared_at": ts, "malpractice_cleared_by": member["email"]}},
+        projection={"_id": 0, "answers": 0})
+    if not t:
+        raise HTTPException(status_code=404, detail="Flagged attempt not found")
+    a = await db.assessments.find_one({"id": t["assessment_id"]}, {"_id": 0, "title": 1, "job_id": 1})
+    await notify([u["user_id"] async for u in db.users.find({"role": "student", "org_id": t["student_id"]}, {"user_id": 1})],
+                 "Malpractice flag cleared", f"The company reviewed your stopped attempt on '{a['title']}' and cleared the flag. That attempt no longer counts, so you can retake the test.",
+                 f"/student/jobs/{a['job_id']}")
+    await audit(member, "malpractice_cleared", attempt_id)
+    return {"ok": True, "malpractice_cleared_at": ts}
 
 
 @router.get("/assessments/{assessment_id}/attempts")

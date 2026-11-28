@@ -2,6 +2,7 @@
 import io
 import datetime as dt
 import pytest
+from conftest import start_test
 import requests
 from conftest import API
 
@@ -131,7 +132,7 @@ def test_student_jobs_eligibility(student):
     d = student.get(f"/student/jobs/{S['j4']}").json()
     assert d["eligibility"]["eligible"] is False and any("CGPA" in r for r in d["eligibility"]["reasons"])
     assert student.post(f"/student/jobs/{S['j4']}/apply").status_code == 403
-    assert student.post(f"/student/assessments/{S['j4_aid']}/start").status_code == 403
+    assert start_test(student, S['j4_aid']).status_code == 403
 
 
 def test_job_detail_no_answers(student):
@@ -146,10 +147,10 @@ def test_apply_blocked_before_attempt(student):
 
 
 def test_start_idempotent_and_fail(student):
-    r1 = student.post(f"/student/assessments/{S['j1_aid']}/start")
+    r1 = start_test(student, S['j1_aid'])
     assert r1.status_code == 200, r1.text
     assert no_secrets(r1.json())
-    r2 = student.post(f"/student/assessments/{S['j1_aid']}/start")
+    r2 = start_test(student, S['j1_aid'])
     assert r1.json()["attempt"]["id"] == r2.json()["attempt"]["id"]
     aid = r1.json()["attempt"]["id"]
     assert student.post(f"/student/attempts/{aid}/save", json={"answers": {"q1": "b"}, "marked": ["q2"]}).status_code == 200
@@ -162,12 +163,12 @@ def test_start_idempotent_and_fail(student):
 
 
 def test_second_attempt_pass_and_apply(student):
-    r = student.post(f"/student/assessments/{S['j1_aid']}/start")
+    r = start_test(student, S['j1_aid'])
     assert r.status_code == 200 and r.json()["attempt"]["attempt_no"] == 2
     aid = r.json()["attempt"]["id"]
     res = student.post(f"/student/attempts/{aid}/submit", json={"answers": RIGHT, "marked": []}).json()
     assert res["passed"] is True and res["pct"] == 100 and res["score"] == 4
-    assert student.post(f"/student/assessments/{S['j1_aid']}/start").status_code == 400
+    assert start_test(student, S['j1_aid']).status_code == 400
     r = student.post(f"/student/jobs/{S['j1']}/apply")
     assert r.status_code == 200, r.text
     S["app_id"] = r.json()["id"]
@@ -176,15 +177,15 @@ def test_second_attempt_pass_and_apply(student):
 
 
 def test_attempt_limit(student):
-    aid = student.post(f"/student/assessments/{S['j3_aid']}/start").json()["attempt"]["id"]
+    aid = start_test(student, S['j3_aid']).json()["attempt"]["id"]
     student.post(f"/student/attempts/{aid}/submit", json={"answers": WRONG})
-    r = student.post(f"/student/assessments/{S['j3_aid']}/start")
+    r = start_test(student, S['j3_aid'])
     assert r.status_code == 403 and "attempt" in r.json()["detail"].lower()
     assert student.post(f"/student/jobs/{S['j3']}/apply").status_code == 403
 
 
 def test_late_submission_uses_saved(student, mongo):
-    aid = student.post(f"/student/assessments/{S['j2_aid']}/start").json()["attempt"]["id"]
+    aid = start_test(student, S['j2_aid']).json()["attempt"]["id"]
     assert student.post(f"/student/attempts/{aid}/save", json={"answers": RIGHT}).status_code == 200
     past = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)).isoformat()
     mongo.attempts.update_one({"id": aid}, {"$set": {"deadline_at": past}})
@@ -194,7 +195,7 @@ def test_late_submission_uses_saved(student, mongo):
 
 
 def test_msq_mixed_types_no_500(student):
-    r = student.post(f"/student/assessments/{S['j4_aid']}/start")
+    r = start_test(student, S['j4_aid'])
     assert r.status_code == 403  # ineligible anyway; mixed-type check done via code review
 
 

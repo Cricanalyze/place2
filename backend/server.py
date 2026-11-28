@@ -17,6 +17,8 @@ from starlette.middleware.cors import CORSMiddleware  # noqa: E402
 from clerk_auth import clerk_router  # noqa: E402
 from core import client  # noqa: E402
 import routes_common, routes_student, routes_company, routes_college, routes_admin  # noqa: E402
+import routes_career, routes_resume, routes_interview, routes_career_admin  # noqa: E402
+from career_core import ensure_career_defaults  # noqa: E402
 from seed import ensure_indexes, seed  # noqa: E402
 from storage import init_storage  # noqa: E402
 
@@ -31,7 +33,8 @@ async def health():
     return {"ok": True}
 
 
-for r in (routes_common.router, routes_student.router, routes_company.router, routes_college.router, routes_admin.router):
+for r in (routes_common.router, routes_student.router, routes_company.router, routes_college.router, routes_admin.router,
+          routes_career.router, routes_resume.router, routes_interview.router, routes_career_admin.router):
     app.include_router(r)
 app.include_router(clerk_router)
 
@@ -48,6 +51,7 @@ app.add_middleware(
 async def startup():
     app.state.index_task = asyncio.create_task(ensure_indexes(logger))
     await seed()
+    await ensure_career_defaults()
     try:
         init_storage()
     except Exception as e:

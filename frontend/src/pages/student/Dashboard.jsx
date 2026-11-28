@@ -5,6 +5,7 @@ import { Progress } from "@/components/ui/progress";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { PageHeader, StatCard, StatGrid, Section, StatusBadge, DataState, TableWrap, LoadingBlock, ErrorBox } from "@/components/app/common";
 import { useFetch, fmtDate, fmtDateTime } from "@/lib/api";
+import { CareerCards } from "@/pages/student/career/CareerHome";
 
 export function StudentDashboard() {
   const { data, loading, error } = useFetch("/student/dashboard");
@@ -26,6 +27,7 @@ export function StudentDashboard() {
         <StatCard label="Interviews scheduled" value={data.interviews} icon={CalendarClock} testid="stat-interviews" />
         <StatCard label="Offers received" value={data.offers} icon={Award} testid="stat-offers" />
       </StatGrid>
+      <CareerCards />
       <div className="grid gap-6 lg:grid-cols-2">
         <Section title="Recent applications" actions={<Link to="/student/applications" className="text-xs text-[#2563eb]">View all</Link>}>
           {data.recent_applications.length === 0 ? <p className="text-sm text-muted-foreground">No applications yet. <Link className="text-[#2563eb]" to="/student/jobs">Browse jobs</Link></p> :
@@ -60,7 +62,7 @@ export function MyAssessments() {
                   <TableCell><Link className="text-[#2563eb] hover:underline" to={`/student/jobs/${a.job_id}`}>{a.job_title}</Link></TableCell>
                   <TableCell>#{a.attempt_no}</TableCell>
                   <TableCell className="tabular-nums">{a.status === "submitted" ? `${a.score}/${a.total} (${a.pct}%)` : "—"}</TableCell>
-                  <TableCell><StatusBadge status={a.malpractice ? "malpractice" : a.status === "submitted" ? (a.passed ? "passed" : "failed") : a.status} /></TableCell>
+                  <TableCell><StatusBadge status={a.malpractice_cleared ? "flag_cleared" : a.malpractice ? "malpractice" : a.status === "submitted" ? (a.passed ? "passed" : "failed") : a.status} /></TableCell>
                   <TableCell>{fmtDateTime(a.submitted_at)}{a.auto_submitted && <span className="ml-1 text-xs text-amber-600">(auto)</span>}</TableCell>
                 </TableRow>
               ))}

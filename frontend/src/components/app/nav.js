@@ -1,6 +1,7 @@
 import {
   LayoutDashboard, User, Briefcase, ClipboardCheck, FileText, CalendarClock, Bell, Settings, FileUp, Building2,
   PlusCircle, ListChecks, Users, Star, BarChart3, GraduationCap, Layers, Rocket, Award, ShieldCheck, Activity, CreditCard,
+  Sparkles, ScrollText, MessagesSquare, Receipt, IndianRupee, TrendingUp,
 } from "lucide-react";
 
 export const NAV = {
@@ -11,6 +12,12 @@ export const NAV = {
     ["My Assessments", "/student/assessments", ClipboardCheck],
     ["My Applications", "/student/applications", FileText],
     ["Interviews", "/student/interviews", CalendarClock],
+    ["Career Tools"],
+    ["My Career Tools", "/student/career", Sparkles],
+    ["AI Resume Builder", "/student/career/resume", ScrollText],
+    ["AI Mock Interview", "/student/career/interview", MessagesSquare],
+    ["Purchase History", "/student/career/purchases", Receipt],
+    ["Account"],
     ["Notifications", "/student/notifications", Bell],
     ["Resume", "/student/resume", FileUp],
     ["Settings", "/student/settings", Settings],
@@ -53,6 +60,12 @@ export const NAV = {
     ["Activity", "/admin/activity", Activity],
     ["Plans & Payments", "/admin/billing", CreditCard],
     ["Analytics", "/admin/analytics", BarChart3],
+    ["Career Tools Management"],
+    ["Resume Builder Settings", "/admin/career/resume", ScrollText],
+    ["Mock Interview Settings", "/admin/career/interview", MessagesSquare],
+    ["Pricing Management", "/admin/career/pricing", IndianRupee],
+    ["Usage & Revenue Analytics", "/admin/career/analytics", TrendingUp],
+    ["Account"],
     ["Notifications", "/admin/notifications", Bell],
   ],
 };

@@ -16,13 +16,15 @@ function SideNav({ role, onNavigate }) {
   const base = ROLE_BASE[role];
   return (
     <nav className="flex flex-col gap-0.5 px-3">
-      {NAV[role].map(([label, to, Icon]) => (
-        <NavLink key={to} to={to} end={to === base || to === "/company/jobs"} onClick={onNavigate} data-testid={`nav-${slug(label)}`}
+      {NAV[role].map(([label, to, Icon]) => (!to ? (
+        <p key={label} className="mb-1 mt-5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400" data-testid={`nav-section-${slug(label)}`}>{label}</p>
+      ) : (
+        <NavLink key={to} to={to} end={[base, "/company/jobs", "/student/career"].includes(to)} onClick={onNavigate} data-testid={`nav-${slug(label)}`}
           className={({ isActive }) => `flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors ${isActive ? "bg-[#0f1f4b] text-white" : "text-slate-600 hover:bg-slate-100 hover:text-[#0f1f4b]"}`}>
           <Icon className="h-4 w-4 shrink-0" />
           {label}
         </NavLink>
-      ))}
+      )))}
     </nav>
   );
 }

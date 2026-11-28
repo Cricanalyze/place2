@@ -62,7 +62,7 @@ function GatePanel({ d, onStart, onApply, busy }) {
   const failed = last?.status === "submitted" && !last.passed;
   return (
     <div className="space-y-3">
-      {failed && <p className="flex items-center gap-2 font-medium text-red-700" data-testid="gate-failed"><XCircle className="h-5 w-5" /> {last.malpractice ? `Stopped for malpractice: ${last.malpractice_reason}` : `Assessment Failed (${last.pct}%)`}</p>}
+      {failed && <p className="flex items-center gap-2 font-medium text-red-700" data-testid="gate-failed"><XCircle className="h-5 w-5" /> {last.malpractice_cleared ? "The company cleared the malpractice flag. That attempt no longer counts." : last.malpractice ? `Stopped for malpractice: ${last.malpractice_reason}` : `Assessment Failed (${last.pct}%)`}</p>}
       <p className="flex items-center gap-2 text-sm text-slate-600"><Lock className="h-4 w-4" /> Pass the assessment to unlock Apply Now</p>
       {assessment.unavailable_reason ? <p className="text-sm text-amber-700" data-testid="gate-unavailable">{assessment.unavailable_reason}</p>
         : in_progress_attempt ? <Button className="w-full bg-[#0f1f4b]" onClick={onStart} data-testid="resume-assessment-button">Resume assessment</Button>
@@ -124,7 +124,7 @@ export function StudentJobDetail() {
               </div>
               {data.attempts.length > 0 && (
                 <div className="mt-5 divide-y rounded-lg border">
-                  {data.attempts.map((a) => <div key={a.id} className="flex items-center justify-between px-4 py-2.5 text-sm" data-testid="job-attempt-row"><span>Attempt #{a.attempt_no}</span><span className="flex items-center gap-3 tabular-nums">{a.status === "submitted" ? `${a.pct}%` : <Clock className="h-4 w-4" />}<StatusBadge status={a.malpractice ? "malpractice" : a.status === "submitted" ? (a.passed ? "passed" : "failed") : a.status} /></span></div>)}
+                  {data.attempts.map((a) => <div key={a.id} className="flex items-center justify-between px-4 py-2.5 text-sm" data-testid="job-attempt-row"><span>Attempt #{a.attempt_no}</span><span className="flex items-center gap-3 tabular-nums">{a.status === "submitted" ? `${a.pct}%` : <Clock className="h-4 w-4" />}<StatusBadge status={a.malpractice_cleared ? "flag_cleared" : a.malpractice ? "malpractice" : a.status === "submitted" ? (a.passed ? "passed" : "failed") : a.status} /></span></div>)}
                 </div>
               )}
             </Section>
@@ -142,7 +142,9 @@ export function StudentJobDetail() {
               <li>The timer runs on the server and continues even if you close the page.</li>
               <li>The test auto-submits when the time runs out.</li>
               <li>Your camera and microphone must stay on. Without them the test cannot start.</li>
-              <li>A second person in view, looking away, leaving the frame or any voice stops the test as malpractice.</li>
+              <li>Your face is checked against your profile photo before the test starts.</li>
+              <li>A second person or a phone in view, looking away, leaving the frame or any voice stops the test as malpractice.</li>
+              <li>The test runs in full screen. Switching tabs or leaving full screen also stops it.</li>
               {assessment?.negative_marking && <li>Wrong answers deduct {assessment.negative_fraction * 100}% of the question's marks.</li>}
               <li>You have {data.attempts_left} attempt(s) left.</li>
             </ul>

@@ -20,6 +20,11 @@ import { Applicants, Shortlisted, CompanyInterviews } from "@/pages/company/Pipe
 import { CollegeDashboard, CollegeProfile, Departments, Reports } from "@/pages/college/Dashboard";
 import { CollegeStudents } from "@/pages/college/Students";
 import { CollegeJobs, CollegeCompanies, Drives, CollegeApplications, CollegeInterviews, CollegePlacements } from "@/pages/college/Tracking";
+import { CareerHome, PurchaseHistory } from "@/pages/student/career/CareerHome";
+import { ResumeBuilder } from "@/pages/student/career/ResumeBuilder";
+import { ResumeEditor } from "@/pages/student/career/ResumeEditor";
+import { MockInterview, InterviewRoom } from "@/pages/student/career/MockInterview";
+import { CareerSettings, CareerPricing, CareerAnalytics } from "@/pages/admin/CareerAdmin";
 import { AdminDashboard, Approvals, OrgsPage, AdminUsers, AdminJobs, AdminActivity, AdminBilling, AdminAnalytics } from "@/pages/admin/Admin";
 
 function RoleGuard({ role, children }) {
@@ -62,6 +67,12 @@ function AppRoutes() {
         <Route path="applications" element={<MyApplications />} />
         <Route path="interviews" element={<MyInterviews />} />
         <Route path="resume" element={<ResumePage />} />
+        <Route path="career" element={<CareerHome />} />
+        <Route path="career/purchases" element={<PurchaseHistory />} />
+        <Route path="career/resume" element={<ResumeBuilder />} />
+        <Route path="career/resume/:id" element={<ResumeEditor />} />
+        <Route path="career/interview" element={<MockInterview />} />
+        <Route path="career/interview/:id" element={<InterviewRoom />} />
         {shared}
       </Route>
       <Route path="/company" element={area("company", <AppShell />)}>
@@ -102,6 +113,10 @@ function AppRoutes() {
         <Route path="activity" element={<AdminActivity />} />
         <Route path="billing" element={<AdminBilling />} />
         <Route path="analytics" element={<AdminAnalytics />} />
+        <Route path="career/resume" element={<CareerSettings key="resume" tool="resume" />} />
+        <Route path="career/interview" element={<CareerSettings key="interview" tool="interview" />} />
+        <Route path="career/pricing" element={<CareerPricing />} />
+        <Route path="career/analytics" element={<CareerAnalytics />} />
         {shared}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

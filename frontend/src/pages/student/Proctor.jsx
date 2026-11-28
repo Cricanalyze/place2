@@ -1,14 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Camera, Mic, ScanFace, ShieldAlert, CheckCircle2, XCircle } from "lucide-react";
+import { Camera, Mic, ScanFace, ShieldAlert, CheckCircle2, XCircle, Smartphone, Maximize, UserCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Logo, Spinner } from "@/components/app/common";
 import { createProctor, mediaErrorText, requestMedia } from "@/lib/proctor";
 
 const RULES = [
+  [UserCheck, "It must be you", "A photo from your camera is checked against your profile photo before the test starts."],
   [Camera, "Camera stays on", "Only you may be in the frame. A second person stops the test."],
   [ScanFace, "Stay in view", "Keep your face in the frame and look at the screen. Looking away or leaving stops the test."],
+  [Smartphone, "No phone", "A mobile phone seen by the camera stops the test."],
   [Mic, "Stay silent", "Any voice near you, including one from a phone, stops the test."],
+  [Maximize, "Stay on this page", "The test runs in full screen. Switching tabs or windows, or leaving full screen, stops the test."],
   [ShieldAlert, "A stopped test is malpractice", "It is scored on the answers so far, marked failed, and the company sees a photo of that moment."],
 ];
 
@@ -17,6 +20,7 @@ export function warning(s) {
   if (s.camOff) return "Camera is off";
   if (s.micOff) return "Microphone is off";
   if (s.faces > 1) return "Another person is in view";
+  if (s.phone) return "Mobile phone in view";
   if (s.faces === 0) return "Face not visible";
   if (s.away) return "Look at the screen";
   if (s.voice) return "Voice detected";
@@ -29,7 +33,7 @@ const Check = ({ ok, label, testid }) => (
   </li>
 );
 
-function ReadyCheck({ proctor, onStart }) {
+function ReadyCheck({ proctor, onStart, note }) {
   const [s, setS] = useState(null);
   const video = useRef(null);
   useEffect(() => {
@@ -46,10 +50,12 @@ function ReadyCheck({ proctor, onStart }) {
           <Check ok={!!s && !s.camOff && !s.micOff} label="Camera and microphone are on" testid="proctor-check-devices" />
           <Check ok={s?.faces === 1} label={s?.faces > 1 ? "More than one person is in view" : s?.faces === 1 ? "Only you are in view" : "Your face is not visible"} testid="proctor-check-face" />
           <Check ok={s?.faces === 1 && !s.away} label="You are looking at the screen" testid="proctor-check-gaze" />
+          <Check ok={!!s && !s.phone} label={s?.phone ? "A mobile phone is in view" : "No phone in view"} testid="proctor-check-phone" />
           <Check ok={!!s && !s.voice} label={s?.voice ? "A voice is being heard" : "The room is quiet"} testid="proctor-check-voice" />
         </ul>
-        <Button className="mt-6 bg-[#7c3aed] hover:bg-[#6d28d9]" disabled={!ok} onClick={onStart} data-testid="proctor-start-button">Start test</Button>
+        <Button className="mt-6 bg-[#7c3aed] hover:bg-[#6d28d9]" disabled={!ok} onClick={onStart} data-testid="proctor-start-button">Start test in full screen</Button>
         {!ok && <p className="mt-2 text-xs text-muted-foreground">The test starts once every check is green.</p>}
+        {note && <p className="mt-2 text-sm text-red-700" data-testid="proctor-fullscreen-error">{note}</p>}
       </div>
     </div>
   );
@@ -59,6 +65,7 @@ export function ProctorGate({ onReady, onCancel }) {
   const [phase, setPhase] = useState("intro");
   const [pct, setPct] = useState(0);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const proctor = useRef(null);
   const handed = useRef(false);
 
@@ -87,7 +94,15 @@ export function ProctorGate({ onReady, onCancel }) {
     }
   };
 
-  const start = () => {
+  const start = async () => {
+    if (document.fullscreenEnabled) {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch (e) {
+        setNote("Full screen could not be started. Allow full screen for this site, then try again.");
+        return;
+      }
+    }
     handed.current = true;
     onReady(proctor.current);
   };
@@ -97,9 +112,9 @@ export function ProctorGate({ onReady, onCancel }) {
       <header className="border-b bg-white"><div className="mx-auto flex h-16 max-w-3xl items-center px-4"><Logo to="#" /></div></header>
       <div className="mx-auto max-w-3xl px-4 py-10">
         <h1 className="text-3xl font-semibold tracking-tight text-[#0f1f4b]">This test is monitored</h1>
-        <p className="mt-2 text-sm text-muted-foreground">The monitor downloads to this device and runs here. Your video and audio are not recorded or uploaded.</p>
+        <p className="mt-2 text-sm text-muted-foreground">The monitor downloads to this device and runs here. One photo is sent when you start, to check it is you, and one more only if the test is stopped. No video or audio is recorded.</p>
         <div className="pm-card mt-8 p-6">
-          {phase === "ready" ? <ReadyCheck proctor={proctor.current} onStart={start} /> : (
+          {phase === "ready" ? <ReadyCheck proctor={proctor.current} onStart={start} note={note} /> : (
             <>
               <ul className="space-y-4">
                 {RULES.map(([Icon, title, text]) => (

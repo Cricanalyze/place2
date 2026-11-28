@@ -13,6 +13,17 @@ API = BASE_URL + "/api"
 SK = os.environ["CLERK_SECRET_KEY"]
 CH = {"Authorization": "Bearer " + SK, "User-Agent": "placemate-test", "Content-Type": "application/json"}
 CLERK = "https://api.clerk.com/v1"
+ASSETS = os.path.join(os.path.dirname(__file__), "assets")
+
+
+def asset(name):
+    with open(os.path.join(ASSETS, name), "rb") as f:
+        return f.read()
+
+
+def start_test(client, assessment_id, face="face.jpg"):
+    """Starts an assessment with the camera photo used for the identity check."""
+    return client.post(f"/student/assessments/{assessment_id}/start", files={"photo": ("me.jpg", asset(face), "image/jpeg")})
 
 USERS = {"admin": "pm.admin+clerk_test@example.com", "college": "pm.tpo+clerk_test@example.com",
          "company": "pm.hr+clerk_test@example.com", "student": "pm.student+clerk_test@example.com"}
@@ -97,3 +108,12 @@ def new_user():
 def mongo():
     from pymongo import MongoClient
     return MongoClient(os.environ["MONGO_URL"])[os.environ["DB_NAME"]]
+
+
+@pytest.fixture(scope="session", autouse=True)
+def student_face(clients, mongo):
+    """The test student always has the reference profile photo used by the identity check."""
+    sid = mongo.users.find_one({"user_id": clients["student"].user_id})["org_id"]
+    mongo.student_faces.delete_many({"student_id": sid})
+    r = clients["student"].post("/student/profile/photo", files={"photo": ("face.jpg", asset("face.jpg"), "image/jpeg")})
+    assert r.status_code == 200, r.text
