@@ -1,0 +1,60 @@
+import {
+  LayoutDashboard, User, Briefcase, ClipboardCheck, FileText, CalendarClock, Bell, Settings, FileUp, Building2,
+  PlusCircle, ListChecks, Users, Star, BarChart3, GraduationCap, Layers, Rocket, Award, ShieldCheck, Activity, CreditCard,
+} from "lucide-react";
+
+export const NAV = {
+  student: [
+    ["Dashboard", "/student", LayoutDashboard],
+    ["My Profile", "/student/profile", User],
+    ["Browse Jobs", "/student/jobs", Briefcase],
+    ["My Assessments", "/student/assessments", ClipboardCheck],
+    ["My Applications", "/student/applications", FileText],
+    ["Interviews", "/student/interviews", CalendarClock],
+    ["Notifications", "/student/notifications", Bell],
+    ["Resume", "/student/resume", FileUp],
+    ["Settings", "/student/settings", Settings],
+  ],
+  company: [
+    ["Dashboard", "/company", LayoutDashboard],
+    ["Company Profile", "/company/profile", Building2],
+    ["Post a Job", "/company/jobs/new", PlusCircle],
+    ["Manage Jobs", "/company/jobs", ListChecks],
+    ["Assessments", "/company/assessments", ClipboardCheck],
+    ["Applicants", "/company/applicants", Users],
+    ["Shortlisted", "/company/shortlisted", Star],
+    ["Interviews", "/company/interviews", CalendarClock],
+    ["Analytics", "/company/analytics", BarChart3],
+    ["Notifications", "/company/notifications", Bell],
+    ["Settings", "/company/settings", Settings],
+  ],
+  college: [
+    ["Dashboard", "/college", LayoutDashboard],
+    ["College Profile", "/college/profile", Building2],
+    ["Students", "/college/students", GraduationCap],
+    ["Departments", "/college/departments", Layers],
+    ["Companies", "/college/companies", Briefcase],
+    ["Job Opportunities", "/college/jobs", Briefcase],
+    ["Placement Drives", "/college/drives", Rocket],
+    ["Applications", "/college/applications", FileText],
+    ["Interview Tracking", "/college/interviews", CalendarClock],
+    ["Offers & Placements", "/college/placements", Award],
+    ["Reports & Analytics", "/college/reports", BarChart3],
+    ["Notifications", "/college/notifications", Bell],
+    ["Settings", "/college/settings", Settings],
+  ],
+  super_admin: [
+    ["Dashboard", "/admin", LayoutDashboard],
+    ["Approvals", "/admin/approvals", ShieldCheck],
+    ["Users", "/admin/users", Users],
+    ["Colleges", "/admin/colleges", GraduationCap],
+    ["Companies", "/admin/companies", Building2],
+    ["Job Postings", "/admin/jobs", Briefcase],
+    ["Activity", "/admin/activity", Activity],
+    ["Plans & Payments", "/admin/billing", CreditCard],
+    ["Analytics", "/admin/analytics", BarChart3],
+    ["Notifications", "/admin/notifications", Bell],
+  ],
+};
+
+export const ROLE_LABEL = { student: "Student", company: "Recruiter", college: "Placement Officer", super_admin: "Super Admin" };

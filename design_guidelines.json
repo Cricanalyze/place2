@@ -1,0 +1,348 @@
+{
+  "build_now": "Choose the smallest useful set of features from the user's scope that delivers the fastest aha moment through a complete core workflow, honoring explicit user priorities.",
+  "project_overview": {
+    "name": "PlaceMate",
+    "headline": "AI-Powered Campus Placement & Recruitment System",
+    "description": "A vertical recruitment and university placement operations platform connecting colleges (TPOs), students, and corporate recruiters. Streamlines the campus recruitment lifecycle: companies post verified jobs, candidates take mandatory proctored pre-screen assessments, only qualified candidates enter interview pipelines, and placement officers monitor aggregate metrics.",
+    "locale_conventions": {
+      "region": "India (Asia)",
+      "currency": "INR (₹) formatted in standard lakhs/crores notation for compensation (e.g. ₹8.5 LPA, ₹18.0 LPA, ₹45,000/mo)",
+      "date_format": "DD MMM YYYY (e.g. 14 Oct 2026)",
+      "number_grouping": "Indian numbering grouping (e.g. 1,50,000 applicants; 12,400 selected)",
+      "academic_metrics": "CGPA on 10.0 scale, active backlog counts, engineering branches (CSE, IT, ECE, ME, etc.)"
+    }
+  },
+  "workflow_architecture": {
+    "core_loop": {
+      "trigger": "Company recruiter publishes a campus job opening with required criteria (min CGPA, eligible branches, compensation) and attaches/configures a mandatory pre-screening assessment.",
+      "intake_and_qualification": "Eligible students discover the live drive on their feed, review criteria, and launch the mandatory timed assessment directly in PlaceMate.",
+      "gateway_rule": "Strict qualification gate: only students meeting or exceeding the cutoff score (e.g. ≥ 75%) unlock the 'Submit Application' stage and join the recruiter's candidate pool.",
+      "evaluation_and_interview": "Company recruiters review pre-screened talent cards, filter by test section percentiles, schedule technical & HR rounds, and record hiring decisions.",
+      "institutional_governance": "College TPO oversees drive progression, student eligibility audits, real-time placed percentages, offer letter rollouts, and institutional NIRF/NAAC accreditation stats."
+    },
+    "actors": [
+      {
+        "role": "Student Candidate",
+        "primary_tasks": ["Browse eligible drives", "Take timed assessments", "Track application funnel", "Attend interviews", "Accept offer letters"],
+        "context": "High-stakes campus recruitment season; needs anxiety-reducing timer feedback, transparent cutoffs, and clear next steps."
+      },
+      {
+        "role": "Company Recruiter",
+        "primary_tasks": ["Post campus jobs", "Configure assessment criteria", "Filter qualified applicants", "Schedule interviews", "Issue offers"],
+        "context": "High-volume campus drives (500-2,000 candidates per college); needs fast batch filtering, section-wise score breakdown, and zero unvetted resumes."
+      },
+      {
+        "role": "College TPO (Training & Placement Officer)",
+        "primary_tasks": ["Verify student profiles and backlogs", "Approve inbound company drives", "Track department-wise placement rates", "Export accreditation reports"],
+        "context": "Institutional compliance, slotting drives, resolving company conflicts, and ensuring 100% placement coverage."
+      },
+      {
+        "role": "Super Admin",
+        "primary_tasks": ["Manage colleges & enterprise subscriptions", "System-wide analytics", "Audit proctoring logs and platform health"],
+        "context": "Multi-tenant SaaS oversight, billing tiers, platform uptime, and fraud prevention."
+      }
+    ],
+    "workspace_and_navigation_rationale": {
+      "chosen_structure": "Left-hand collapsible vertical sidebar (60px icon-collapsed, 240px expanded) paired with a high-utility top action bar containing global role-switch switcher, live campus notification drawer, and profile credentials.",
+      "alternative_evaluated": "Top horizontal navigation tabs with sub-navigation bars.",
+      "tradeoff_analysis": "Horizontal navigation truncates severely with 6-8 role destinations (Drives, Assessments, Pipeline, Interviews, Analytics, Settings) and consumes critical vertical screen space required for multi-column candidate tables. A vertical collapsible sidebar maximizes tabular viewing area, preserves persistent filter contexts during item inspection, and gracefully collapses to a bottom navigation bar or sliding drawer on mobile."
+    }
+  },
+  "visual_system": {
+    "aesthetic_direction": "Linear & Stripe inspired Modern High-Density Operator Dashboard. Crisp white surfaces, deep navy structural foundations, and purposeful electric purple & electric blue accents. Whisper-thin 1px borders, subtle 4px blur elevation, strictly avoid decorative gradients and neon clutter.",
+    "typography": {
+      "primary_family": "Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      "mono_family": "Geist Mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
+      "rationale": "Geist provides a neutral, technical, high-legibility typographic register tailored for complex data software. Tabular figures are used for all metrics, test scores, timestamps, and currency values. Monospace is reserved strictly for assessment question IDs, invite tokens, and code snippets.",
+      "scale": {
+        "text_xs": { "font_size": "11px", "line_height": "16px", "letter_spacing": "0" },
+        "text_sm": { "font_size": "13px", "line_height": "18px", "letter_spacing": "0" },
+        "text_base": { "font_size": "14px", "line_height": "20px", "letter_spacing": "0" },
+        "text_md": { "font_size": "16px", "line_height": "24px", "letter_spacing": "-0.005em" },
+        "text_lg": { "font_size": "18px", "line_height": "26px", "letter_spacing": "-0.01em" },
+        "text_xl": { "font_size": "20px", "line_height": "28px", "letter_spacing": "-0.012em" },
+        "text_2xl": { "font_size": "24px", "line_height": "32px", "letter_spacing": "-0.015em" },
+        "text_3xl": { "font_size": "30px", "line_height": "38px", "letter_spacing": "-0.02em" },
+        "text_hero": { "font_size": "44px", "line_height": "52px", "letter_spacing": "-0.025em" }
+      },
+      "weights": {
+        "regular": 400,
+        "medium": 500,
+        "semibold": 600
+      }
+    },
+    "color_palette_oklch": {
+      "mode": "Light surface foundation with deep navy brand anchors",
+      "surfaces": {
+        "app_background": "oklch(0.985 0.004 260)",
+        "card_surface": "oklch(0.999 0.000 0)",
+        "card_surface_subtle": "oklch(0.965 0.008 260)",
+        "popover_surface": "oklch(0.999 0.000 0)",
+        "sidebar_surface": "oklch(0.990 0.005 260)"
+      },
+      "borders": {
+        "subtle": "oklch(0.900 0.012 260)",
+        "strong": "oklch(0.750 0.020 260)",
+        "focus_ring": "oklch(0.560 0.125 240)"
+      },
+      "typography_colors": {
+        "primary": "oklch(0.220 0.025 265)",
+        "secondary": "oklch(0.450 0.020 265)",
+        "muted": "oklch(0.550 0.018 265)",
+        "inverse": "oklch(0.990 0.002 260)"
+      },
+      "brand_and_accents": {
+        "primary_navy": "oklch(0.280 0.065 260)",
+        "primary_navy_hover": "oklch(0.220 0.060 260)",
+        "primary_navy_subtle": "oklch(0.950 0.020 260)",
+        "accent_purple": "oklch(0.540 0.200 292)",
+        "accent_purple_hover": "oklch(0.480 0.190 292)",
+        "accent_purple_subtle": "oklch(0.950 0.025 292)",
+        "accent_electric_blue": "oklch(0.560 0.125 240)",
+        "accent_electric_blue_hover": "oklch(0.480 0.100 240)",
+        "accent_blue_subtle": "oklch(0.950 0.025 240)"
+      },
+      "semantic_statuses": {
+        "success": {
+          "background": "oklch(0.950 0.035 145)",
+          "text": "oklch(0.380 0.095 145)",
+          "border": "oklch(0.850 0.055 145)"
+        },
+        "warning": {
+          "background": "oklch(0.950 0.040 85)",
+          "text": "oklch(0.440 0.085 75)",
+          "border": "oklch(0.860 0.060 85)"
+        },
+        "error": {
+          "background": "oklch(0.950 0.020 25)",
+          "text": "oklch(0.450 0.120 25)",
+          "border": "oklch(0.850 0.060 25)"
+        },
+        "info": {
+          "background": "oklch(0.950 0.025 240)",
+          "text": "oklch(0.420 0.075 240)",
+          "border": "oklch(0.860 0.045 240)"
+        }
+      }
+    },
+    "elevation_and_borders": {
+      "border_radius": {
+        "subtle": "6px",
+        "default": "8px",
+        "card": "12px",
+        "modal": "14px",
+        "pill": "9999px"
+      },
+      "shadows": {
+        "subtle": "0 1px 2px 0 rgba(16, 24, 40, 0.04)",
+        "card": "0 1px 3px 0 rgba(16, 24, 40, 0.06), 0 1px 2px -1px rgba(16, 24, 40, 0.04)",
+        "hover": "0 4px 12px -2px rgba(16, 24, 40, 0.08), 0 2px 6px -2px rgba(16, 24, 40, 0.04)",
+        "modal": "0 12px 28px -4px rgba(16, 24, 40, 0.14), 0 4px 12px -2px rgba(16, 24, 40, 0.06)"
+      }
+    }
+  },
+  "view_hierarchy_and_screens": {
+    "public_landing_page": {
+      "route": "/",
+      "purpose": "Educate and convert colleges, companies, and students with high-clarity SaaS storytelling, live interactive feature previews, and trust proofs.",
+      "sections": [
+        {
+          "name": "Navigation Bar",
+          "elements": ["Brand Logo (PlaceMate icon with gradient pulse)", "Feature anchor links ('How it Works', 'Colleges', 'Recruiters', 'Students', 'Pricing')", "Quick Role Switch Demo selector", "Login modal trigger", "'Get Started' primary button"]
+        },
+        {
+          "name": "Hero Section",
+          "heading": "Smarter Campus Placements Start Here.",
+          "subheading": "One unified platform connecting colleges, students, and companies through mandatory skill-based assessments, automated screening pipelines, and transparent institutional tracking.",
+          "actions": [
+            { "label": "Get Started Free", "role": "primary", "style": "primary_navy" },
+            { "label": "Explore Live Platform", "role": "secondary", "style": "accent_outline" }
+          ],
+          "preview": "Interactive simulated recruitment pipeline card showing a candidate passing an assessment (88/100) and automatically unlocking the 'Shortlisted for Technical Interview' stage."
+        },
+        {
+          "name": "Live Stats & Credibility Bar",
+          "metrics": [
+            { "label": "Partner Colleges", "value": "140+" },
+            { "label": "Verified Hiring Companies", "value": "850+" },
+            { "label": "Assessments Delivered", "value": "4,20,000+" },
+            { "label": "Offer Conversion Rate", "value": "93.4%" }
+          ]
+        },
+        {
+          "name": "How It Works (4-Step Gate)",
+          "steps": [
+            { "step": "01", "title": "Verified Job Drives", "desc": "Recruiters publish drive requirements with strict CGPA and department eligibility." },
+            { "step": "02", "title": "Mandatory Assessment Gate", "desc": "Students complete timed aptitude & technical evaluations. Only scorers above cutoff qualify." },
+            { "step": "03", "title": "Automated Shortlisting", "desc": "Companies immediately review pre-screened talent pools with verified score breakdowns." },
+            { "step": "04", "title": "Placement Auditing & Offers", "desc": "TPOs track interviews, verify compliance, and export institutional placement reports." }
+          ]
+        },
+        {
+          "name": "Tri-Audience Value Pillars",
+          "tabs": ["For Colleges & TPOs", "For Hiring Companies", "For Graduating Students"],
+          "features_showcase": "Deep-dive feature highlights with side-by-side interactive mock screenshots."
+        },
+        {
+          "name": "Placement Analytics Preview",
+          "components": ["Average CTC trend chart (Recharts)", "Department-wise placed % bar chart", "Top hiring partner logos and offer distribution"]
+        },
+        {
+          "name": "Testimonials",
+          "note": "Clearly badged as 'Sample Placement Partner Feedback'",
+          "quotes": [
+            { "author": "Dr. Ramesh Nair", "role": "Head of Corporate Relations, NIT Bangalore", "quote": "PlaceMate cut our drive coordination turnaround by 65%. The assessment qualification gateway eradicated unvetted applications." },
+            { "author": "Priya Sundaram", "role": "Campus Talent Lead, CloudScale Tech", "quote": "Zero wasted recruiter hours. Every single candidate walking into our day-two technical interviews has demonstrably cleared our cutoff." }
+          ]
+        },
+        {
+          "name": "Transparent Pricing",
+          "tiers": [
+            { "name": "Institutes (Starter)", "price": "₹45,000 / year", "features": ["Up to 1,000 students", "Standard MCQ tests", "TPO export tools"] },
+            { "name": "Institutes (Enterprise NIRF)", "price": "₹1,20,000 / year", "badge": "Most Popular", "features": ["Unlimited students", "Custom proctored coding sandbox", "Dedicated account executive", "Automated NIRF reporting"] },
+            { "name": "Recruiter Corporate Drive", "price": "₹15,000 / drive", "features": ["Multi-college simultaneous drive", "Custom assessment questions", "Bulk interview scheduler"] }
+          ]
+        },
+        {
+          "name": "Frequently Asked Questions",
+          "items": [
+            { "q": "Can students apply without taking the assessment?", "a": "No. The core design principle of PlaceMate requires a passing score on the drive's mandatory assessment before an application can be unlocked." },
+            { "q": "How does the system prevent malpractice during assessments?", "a": "The timed assessment player enforces full-screen monitoring, tab-switch detection counters, and randomized question order." }
+          ]
+        },
+        {
+          "name": "Footer",
+          "links": ["Product Overview", "Security & Compliance", "TPO Resources", "Privacy Policy", "Support Desk"]
+        }
+      ]
+    },
+    "student_workspace": {
+      "dashboard_view": {
+        "route": "/student/dashboard",
+        "primary_cards": [
+          { "title": "Eligible Drives Live", "metric": "6 Drives Open", "action": "View All" },
+          { "title": "Pending Assessments", "metric": "2 Due Today", "highlight": "urgent" },
+          { "title": "Active Applications", "metric": "4 In Review", "status": "2 Shortlisted" },
+          { "title": "My Assessment Average", "metric": "82.4%", "sub": "Top 12% in Batch" }
+        ],
+        "sections": [
+          {
+            "name": "Actionable Drive Feed",
+            "table_columns": ["Company", "Role", "Package (CTC)", "Eligibility Match", "Assessment Status", "Action Trigger"],
+            "actions": ["Take Assessment Now", "View Result & Unlock Application", "Track Interview"]
+          },
+          {
+            "name": "Upcoming Drive Schedule",
+            "items": ["Written round deadlines, PPT sessions, scheduled technical rounds."]
+          }
+        ]
+      },
+      "assessment_player": {
+        "route": "/student/assessment/:id",
+        "layout": "Full-screen focused interface with navigation sidebar and question canvas.",
+        "top_bar": [
+          "Drive & Test Title (e.g., 'TCS Digital Technical Screening - 2026')",
+          "Remaining Countdown Timer (styled with warning color when < 5 mins)",
+          "Progress bar (% answered)",
+          "Malpractice & tab-switch monitor status badge",
+          "'Submit Test' confirmation button"
+        ],
+        "sidebar_navigator": {
+          "sections": ["Quantitative Aptitude (10 Qs)", "Logical Reasoning (10 Qs)", "Core Technical (15 Qs)"],
+          "grid_states": {
+            "unvisited": "neutral grey border",
+            "answered": "solid success green pill",
+            "marked_for_review": "solid warning amber pill",
+            "answered_and_marked": "purple badge with marker icon"
+          }
+        },
+        "canvas_interaction": {
+          "question_body": "Clean typography, code snippet box with copy suppression, multiple-choice radio group with instant auto-save.",
+          "bottom_action_row": [
+            "'Mark for Review' toggle button",
+            "'Clear Selection' secondary button",
+            "'Previous Question' button",
+            "'Save & Next' primary button"
+          ]
+        },
+        "submission_modal": {
+          "title": "Submit Assessment Confirmation",
+          "summary": "You have answered 32 of 35 questions. 3 remain unvisited.",
+          "score_display_on_complete": "Instant scorecard displaying section scores, total percentage, pass/fail status, and direct CTA to 'Submit Job Application' if passed."
+        }
+      }
+    },
+    "recruiter_workspace": {
+      "dashboard_view": {
+        "route": "/recruiter/dashboard",
+        "stat_metrics": ["Active Job Drives (3)", "Total Applicants (840)", "Qualified via Test (294)", "Interviews Scheduled (48)"],
+        "pipeline_board": {
+          "stages": ["All Test Takers", "Assessment Passed (≥75%)", "Technical Round 1", "HR Interview", "Offer Extended"],
+          "card_details": ["Candidate Name", "College Name", "Assessment Score (e.g., 91/100)", "CGPA", "Branch", "Action Menu (Move stage, Schedule Interview, Reject)"]
+        }
+      },
+      "job_drive_builder": {
+        "route": "/recruiter/drives/new",
+        "form_steps": [
+          {
+            "step_title": "1. Job Details",
+            "fields": ["Job Role", "CTC / Stipend (INR format)", "Target Batch Year", "Department Eligibility (Checklist: CSE, IT, etc.)", "Min CGPA Cutoff"]
+          },
+          {
+            "step_title": "2. Assessment Configuration",
+            "fields": ["Assessment Title", "Test Duration (mins)", "Pass Cutoff % (default: 70%)", "Section Weights", "Question Selection (Pick from Library or Custom Add)"]
+          },
+          {
+            "step_title": "3. College Slotting",
+            "fields": ["Target Universities Selection", "Drive Window Dates", "Publish Drive"]
+          }
+        ]
+      }
+    },
+    "college_tpo_workspace": {
+      "dashboard_view": {
+        "route": "/tpo/dashboard",
+        "overview_cards": [
+          { "label": "Batch Strength (2026)", "val": "1,250 Students" },
+          { "label": "Placement Percentage", "val": "76.4% Placed" },
+          { "label": "Average Compensation", "val": "₹8.4 LPA" },
+          { "label": "Highest Compensation", "val": "₹38.5 LPA" }
+        ],
+        "management_tables": {
+          "tabs": ["Live Drives Approval", "Student Roster & Verification", "Department-wise Statistics", "NIRF Placement Export"],
+          "filters": ["Branch", "CGPA Tier", "Placed / Unplaced Status", "Backlog Count"]
+        }
+      }
+    },
+    "super_admin_workspace": {
+      "dashboard_view": {
+        "route": "/admin/dashboard",
+        "cards": ["Total Colleges (142)", "Active Corporate Partners (860)", "Total Drives Conducted (1,840)", "Monthly Platform Run-Rate"],
+        "table": "University on-boarding requests, subscription renewals, system audit logs."
+      }
+    }
+  },
+  "interactive_components": {
+    "role_switcher_banner": {
+      "location": "Persistent top utility bar in demo mode",
+      "purpose": "Enables rapid evaluation by seamlessly switching between Student, Recruiter, TPO, and Admin roles without re-authenticating."
+    },
+    "toast_notifications": {
+      "engine": "Sonner with shadcn toast conventions",
+      "variants": {
+        "success": "Test submitted successfully; score calculated.",
+        "warning": "5 minutes remaining in assessment.",
+        "info": "New interview invitation received.",
+        "error": "Submission failed. Your draft responses were saved locally."
+      }
+    },
+    "filter_bar": {
+      "components": ["Search input with debounced query", "Multi-select department dropdown", "Score range slider", "Quick clear all button"]
+    }
+  },
+  "responsive_strategy": {
+    "desktop": "1280px+ full viewport. Sidebar persistent (240px width). Multi-column tables with inline action badges. Rich Recharts data visualizations.",
+    "tablet": "768px - 1024px. Sidebar collapsed to 64px icon rail. Candidate pipeline cards switch to horizontal scrollable swimlanes.",
+    "mobile": "< 768px. Sidebar converts to bottom floating bar or off-canvas hamburger drawer. Data tables transform into stacked responsive cards. Assessment navigator converts to bottom sheet modal drawer."
+  }
+}
