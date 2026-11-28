@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Plus, Trash2, Eye, Pencil, Send, ArrowLeft } from "lucide-react";
+import { Plus, Trash2, Eye, Pencil, Send, ArrowLeft, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -143,6 +143,25 @@ export function AssessmentBuilder() {
   );
 }
 
+function MalpracticeNote({ t }) {
+  const api = useApi();
+  const [src, setSrc] = useState(null);
+  const show = async () => {
+    try {
+      const res = await api.get(`/company/attempts/${t.id}/malpractice-photo`, { responseType: "blob" });
+      setSrc(URL.createObjectURL(res.data));
+    } catch (e) { toast.error(errMsg(e)); }
+  };
+  return (
+    <div className="mt-2 rounded-md bg-red-50 px-3 py-2 text-xs text-red-800" data-testid="attempt-malpractice-note">
+      <p className="flex items-center gap-1.5 font-medium"><ShieldAlert className="h-3.5 w-3.5" /> {t.malpractice_reason} · {fmtDateTime(t.malpractice_at)}</p>
+      {t.malpractice_photo && !src && <Button variant="link" size="sm" className="h-auto p-0 text-xs text-red-800 underline" onClick={show} data-testid="attempt-malpractice-photo-button">View photo of the moment</Button>}
+      {!t.malpractice_photo && <p className="mt-1">No photo was captured.</p>}
+      {src && <img src={src} alt={`${t.student_name} when the test was stopped`} className="mt-2 w-full rounded-md" data-testid="attempt-malpractice-photo" />}
+    </div>
+  );
+}
+
 function AttemptsSheet({ a, onClose }) {
   const { data, loading, error } = useFetch(a ? `/company/assessments/${a.id}/attempts` : null, [a?.id]);
   return (
@@ -150,7 +169,12 @@ function AttemptsSheet({ a, onClose }) {
       <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
         <SheetHeader><SheetTitle>{a?.title}</SheetTitle></SheetHeader>
         <div className="mt-6"><DataState loading={loading} error={error} empty={!data?.length} emptyTitle="No attempts yet">
-          <div className="divide-y rounded-lg border">{data?.map((t) => <div key={t.id} className="flex items-center justify-between px-4 py-2.5 text-sm"><span>{t.student_name}<span className="block text-xs text-muted-foreground">#{t.attempt_no} · {fmtDateTime(t.submitted_at || t.started_at)}</span></span><span className="flex items-center gap-2 tabular-nums">{t.pct ?? "—"}% <StatusBadge status={t.status === "submitted" ? (t.passed ? "passed" : "failed") : t.status} /></span></div>)}</div>
+          <div className="divide-y rounded-lg border">{data?.map((t) => (
+            <div key={t.id} className="px-4 py-2.5 text-sm" data-testid="company-attempt-row">
+              <div className="flex items-center justify-between"><span>{t.student_name}<span className="block text-xs text-muted-foreground">#{t.attempt_no} · {fmtDateTime(t.submitted_at || t.started_at)}</span></span><span className="flex items-center gap-2 tabular-nums">{t.pct ?? "—"}% <StatusBadge status={t.malpractice ? "malpractice" : t.status === "submitted" ? (t.passed ? "passed" : "failed") : t.status} /></span></div>
+              {t.malpractice && <MalpracticeNote t={t} />}
+            </div>
+          ))}</div>
         </DataState></div>
       </SheetContent>
     </Sheet>
@@ -166,13 +190,14 @@ export function CompanyAssessments() {
       <DataState loading={loading} error={error} empty={!data?.length} emptyTitle="No assessments yet" emptyText="Create a job with a mandatory assessment to get started.">
         <TableWrap>
           <Table>
-            <TableHeader><TableRow><TableHead>Assessment</TableHead><TableHead>Questions</TableHead><TableHead>Duration</TableHead><TableHead>Pass mark</TableHead><TableHead>Attempts</TableHead><TableHead>Passed</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Assessment</TableHead><TableHead>Questions</TableHead><TableHead>Duration</TableHead><TableHead>Pass mark</TableHead><TableHead>Attempts</TableHead><TableHead>Passed</TableHead><TableHead>Malpractice</TableHead><TableHead>Status</TableHead><TableHead /></TableRow></TableHeader>
             <TableBody>
               {data?.map((a) => (
                 <TableRow key={a.id} data-testid="company-assessment-row">
                   <TableCell><p className="font-medium">{a.title}</p><p className="text-xs text-muted-foreground">{a.job_title}</p></TableCell>
                   <TableCell>{a.num_questions}</TableCell><TableCell>{a.duration_min} min</TableCell><TableCell>{a.passing_pct}%</TableCell>
                   <TableCell className="tabular-nums">{a.attempts}</TableCell><TableCell className="tabular-nums">{a.passed} {a.attempts ? `(${Math.round((a.passed / a.attempts) * 100)}%)` : ""}</TableCell>
+                  <TableCell className={`tabular-nums ${a.flagged ? "font-medium text-red-700" : ""}`} data-testid="assessment-flagged-count">{a.flagged}</TableCell>
                   <TableCell><StatusBadge status={a.status} /></TableCell>
                   <TableCell className="whitespace-nowrap"><Button variant="ghost" size="sm" onClick={() => setSel(a)} data-testid="assessment-view-attempts">Results</Button><Button asChild variant="ghost" size="sm"><Link to={`/company/jobs/${a.job_id}/assessment`}>Edit</Link></Button></TableCell>
                 </TableRow>

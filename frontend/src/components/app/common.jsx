@@ -60,6 +60,7 @@ const STATUS_STYLES = {
   upcoming: "bg-indigo-50 text-indigo-700",
   closed: "bg-slate-200 text-slate-700",
   failed: "bg-red-50 text-red-700",
+  malpractice: "bg-red-600 text-white",
   suspended: "bg-red-50 text-red-700",
   cancelled: "bg-red-50 text-red-700",
   unplaced: "bg-slate-100 text-slate-600",

@@ -128,6 +128,20 @@ let webpackConfig = {
         webpackConfig.plugins.push(healthPluginInstance);
       }
 
+      // Serve MediaPipe's runtime files straight from the package, untouched by babel
+      webpackConfig.module.rules
+        .find((rule) => rule.oneOf)
+        .oneOf.unshift({
+          test: /@mediapipe[\\/]tasks-(vision|audio)[\\/]wasm[\\/]/,
+          type: "asset/resource",
+        });
+
+      // MediaPipe ships without its source maps and loads its runtime by URL
+      webpackConfig.ignoreWarnings = [
+        ...(webpackConfig.ignoreWarnings || []),
+        { module: /node_modules[\\/]@mediapipe/ },
+      ];
+
       // Overlay's HTML injection + compile-error capture; self-gates on mode !== development.
       if (emergentOverlay) {
         webpackConfig.plugins.push(emergentOverlay.webpackPlugin);

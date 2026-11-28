@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { Flag, ChevronLeft, ChevronRight, Timer, CheckCircle2, XCircle } from "lucide-react";
+import { Flag, ChevronLeft, ChevronRight, Timer, CheckCircle2, XCircle, ShieldAlert } from "lucide-react";
+import { ProctorGate, ProctorTile } from "@/pages/student/Proctor";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -58,18 +59,53 @@ export function TakeAssessment() {
   const latest = useRef({ answers: {}, marked: [] });
   const done = useRef(false);
   const started = useRef(false);
+  const [proctor, setProctor] = useState(null);
+  const [stopped, setStopped] = useState(null);
+  const onFlag = useRef(null);
   latest.current = { answers, marked };
 
   useEffect(() => {
-    if (started.current) return;
+    if (!proctor || started.current) return;
     started.current = true;
     api.post(`/student/assessments/${id}/start`).then(({ data }) => {
       offset.current = new Date(data.server_now).getTime() - Date.now();
       setState(data);
       setAnswers(data.answers || {});
       setMarked(data.marked || []);
-    }).catch((e) => setError(errMsg(e)));
-  }, [api, id]);
+    }).catch((e) => {
+      proctor.stop();
+      setError(errMsg(e));
+    });
+  }, [api, id, proctor]);
+
+  useEffect(() => () => proctor?.stop(), [proctor]);
+
+  onFlag.current = async (reason, photo) => {
+    if (done.current || !state) return;
+    done.current = true;
+    setStopped("Saving your result…");
+    const body = new FormData();
+    body.append("reason", reason);
+    body.append("answers", JSON.stringify(latest.current.answers));
+    if (photo) body.append("photo", photo, "moment.jpg");
+    for (let tries = 1; ; tries += 1) {
+      try {
+        const { data } = await api.post(`/student/attempts/${state.attempt.id}/malpractice`, body);
+        navigate(`/student/attempts/${data.id}`, { replace: true });
+        return;
+      } catch (e) {
+        if (tries === 5) {
+          setStopped(`The result could not be saved: ${errMsg(e)}`);
+          return;
+        }
+        await new Promise((r) => setTimeout(r, 2000));
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (state && proctor) proctor.arm((reason, photo) => onFlag.current(reason, photo));
+  }, [state, proctor]);
 
   const submit = useCallback(async (auto = false) => {
     if (done.current || !state) return;
@@ -108,6 +144,7 @@ export function TakeAssessment() {
   }, [api, state]);
 
   if (error) return <div className="mx-auto max-w-xl p-10"><ErrorBox error={error} /><Button variant="outline" className="mt-4" onClick={() => navigate(-1)}>Go back</Button></div>;
+  if (!proctor) return <ProctorGate onReady={setProctor} onCancel={() => navigate(-1)} />;
   if (!state) return <div className="mx-auto max-w-3xl p-10"><LoadingBlock rows={6} /></div>;
   const qs = state.assessment.questions;
   const q = qs[idx];
@@ -153,6 +190,16 @@ export function TakeAssessment() {
           </div>
         </div>
       </div>
+      <ProctorTile proctor={proctor} />
+      {stopped && (
+        <div className="fixed inset-0 z-50 grid place-items-center bg-[#0f1f4b]/95 p-6 text-center text-white" data-testid="malpractice-overlay">
+          <div>
+            <ShieldAlert className="mx-auto h-12 w-12 text-red-300" />
+            <p className="mt-4 text-2xl font-semibold">Test stopped: malpractice detected</p>
+            <p className="mt-2 text-sm text-slate-200" data-testid="malpractice-overlay-status">{stopped}</p>
+          </div>
+        </div>
+      )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -172,13 +219,15 @@ export function AttemptResult() {
   if (loading) return <LoadingBlock />;
   if (error) return <ErrorBox error={error} />;
   const passed = data.passed;
+  const flagged = data.malpractice;
   return (
     <div className="mx-auto max-w-lg py-10 text-center" data-testid="attempt-result">
-      <div className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${passed ? "bg-emerald-50" : "bg-red-50"}`}>{passed ? <CheckCircle2 className="h-8 w-8 text-emerald-600" /> : <XCircle className="h-8 w-8 text-red-600" />}</div>
-      <h1 className="mt-5 text-3xl font-semibold text-[#0f1f4b]" data-testid="attempt-result-status">{passed ? "Assessment Passed" : "Assessment Failed"}</h1>
+      <div className={`mx-auto grid h-16 w-16 place-items-center rounded-full ${passed ? "bg-emerald-50" : "bg-red-50"}`}>{flagged ? <ShieldAlert className="h-8 w-8 text-red-600" /> : passed ? <CheckCircle2 className="h-8 w-8 text-emerald-600" /> : <XCircle className="h-8 w-8 text-red-600" />}</div>
+      <h1 className="mt-5 text-3xl font-semibold text-[#0f1f4b]" data-testid="attempt-result-status">{flagged ? "Test stopped for malpractice" : passed ? "Assessment Passed" : "Assessment Failed"}</h1>
       <p className="mt-2 text-muted-foreground">{data.assessment_title}</p>
+      {flagged && <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700" data-testid="attempt-malpractice-reason">{data.malpractice_reason}</p>}
       <p className="mt-6 text-5xl font-semibold tabular-nums text-[#0f1f4b]" data-testid="attempt-result-score">{data.pct}%</p>
-      <p className="mt-1 text-sm text-muted-foreground">{data.score} / {data.total} marks · pass mark {data.passing_pct}%{data.auto_submitted ? " · auto-submitted" : ""}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{data.score} / {data.total} marks · pass mark {data.passing_pct}%{flagged ? " · scored on your answers so far, marked failed" : data.auto_submitted ? " · auto-submitted" : ""}</p>
       {data.pending_manual > 0 && <p className="mt-2 text-xs text-amber-700">{data.pending_manual} coding answer(s) saved for recruiter review.</p>}
       <Button asChild className="mt-8 bg-[#0f1f4b]" data-testid="attempt-back-to-job"><Link to={`/student/jobs/${data.job_id}`}>{passed ? "Continue to Apply" : "Back to job"}</Link></Button>
     </div>

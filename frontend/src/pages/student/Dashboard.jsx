@@ -60,7 +60,7 @@ export function MyAssessments() {
                   <TableCell><Link className="text-[#2563eb] hover:underline" to={`/student/jobs/${a.job_id}`}>{a.job_title}</Link></TableCell>
                   <TableCell>#{a.attempt_no}</TableCell>
                   <TableCell className="tabular-nums">{a.status === "submitted" ? `${a.score}/${a.total} (${a.pct}%)` : "—"}</TableCell>
-                  <TableCell><StatusBadge status={a.status === "submitted" ? (a.passed ? "passed" : "failed") : a.status} /></TableCell>
+                  <TableCell><StatusBadge status={a.malpractice ? "malpractice" : a.status === "submitted" ? (a.passed ? "passed" : "failed") : a.status} /></TableCell>
                   <TableCell>{fmtDateTime(a.submitted_at)}{a.auto_submitted && <span className="ml-1 text-xs text-amber-600">(auto)</span>}</TableCell>
                 </TableRow>
               ))}

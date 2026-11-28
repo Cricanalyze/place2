@@ -1,14 +1,24 @@
+import json
+import logging
 from datetime import datetime, timedelta, timezone
 from typing import List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+import requests
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
 
 from core import db, now, new_id, require_role, notify, notify_org, check_eligibility, public_question, grade, audit
+from storage import put_object, APP_NAME
 
+logger = logging.getLogger("placemate")
 router = APIRouter(prefix="/api/student")
 student_only = require_role("student")
 GRACE = timedelta(seconds=30)
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
+MALPRACTICE = {"multiple_faces": "Another person was detected on camera", "no_face": "Moved out of the camera view",
+               "looking_away": "Looked away from the screen", "voice": "A voice was detected by the microphone",
+               "camera_off": "The camera was turned off", "mic_off": "The microphone was turned off"}
 
 
 def _dt(s):
@@ -102,10 +112,18 @@ async def expire_if_needed(attempt: dict, assessment: dict, user_id: str) -> dic
     return attempt
 
 
-async def finalize(attempt, assessment, answers, auto, user_id):
+async def finalize(attempt, assessment, answers, auto, user_id, flag: Optional[dict] = None):
     res = grade(assessment, answers)
     upd = {"answers": answers, "status": "submitted", "submitted_at": now(), "auto_submitted": auto, **res}
+    if flag:
+        upd.update(flag, passed=False, malpractice=True, malpractice_at=upd["submitted_at"])
     r = await db.attempts.update_one({"id": attempt["id"], "status": "in_progress"}, {"$set": upd})
+    if r.modified_count and flag:
+        why = flag["malpractice_reason"]
+        await notify([user_id], "Assessment stopped for malpractice", f"'{assessment['title']}' was stopped: {why}", f"/student/jobs/{assessment['job_id']}")
+        await notify_org("company", assessment["company_id"], "Malpractice flagged on your assessment",
+                         f"{attempt['student_name']} was stopped on '{assessment['title']}': {why}", "/company/assessments")
+        return {**attempt, **upd}
     if r.modified_count:
         verdict = "PASSED" if res["passed"] else "did not pass"
         await notify([user_id], "Assessment result ready", f"You {verdict} '{assessment['title']}' with {res['pct']}%", f"/student/jobs/{assessment['job_id']}")
@@ -118,7 +136,8 @@ async def finalize(attempt, assessment, answers, auto, user_id):
 
 def attempt_public(a: dict) -> dict:
     return {k: a.get(k) for k in ("id", "assessment_id", "job_id", "status", "started_at", "deadline_at", "submitted_at",
-                                  "score", "total", "pct", "passed", "auto_submitted", "pending_manual", "attempt_no")}
+                                  "score", "total", "pct", "passed", "auto_submitted", "pending_manual", "attempt_no",
+                                  "malpractice", "malpractice_reason", "malpractice_at")}
 
 
 def assessment_available(a: dict) -> Optional[str]:
@@ -240,6 +259,33 @@ async def submit_attempt(attempt_id: str, body: AnswersIn, member: dict = Depend
     answers = (attempt.get("answers") or {}) if late else _clean(body.answers, a)
     done = await finalize(attempt, a, answers, late, member["user_id"])
     await audit(member, "assessment_submitted", a["id"], {"late": late})
+    return attempt_public(done)
+
+
+@router.post("/attempts/{attempt_id}/malpractice")
+async def report_malpractice(attempt_id: str, reason: str = Form(...), answers: str = Form("{}"),
+                             photo: Optional[UploadFile] = File(None), member: dict = Depends(student_only)):
+    if reason not in MALPRACTICE:
+        raise HTTPException(status_code=422, detail="Unknown malpractice reason")
+    attempt, a = await _own_attempt(attempt_id, member["org"])
+    if attempt["status"] != "in_progress":
+        return attempt_public(attempt)
+    try:
+        sent = json.loads(answers)
+    except ValueError:
+        sent = None
+    late = datetime.now(timezone.utc) > _dt(attempt["deadline_at"]) + GRACE
+    final = _clean(sent, a) if isinstance(sent, dict) and not late else (attempt.get("answers") or {})
+    path = None
+    data = await photo.read(MAX_PHOTO_BYTES + 1) if photo else b""
+    if data.startswith(b"\xff\xd8\xff") and len(data) <= MAX_PHOTO_BYTES:
+        try:
+            path = (await run_in_threadpool(put_object, f"{APP_NAME}/proctor/{attempt_id}.jpg", data, "image/jpeg"))["path"]
+        except (requests.RequestException, KeyError, ValueError) as e:
+            logger.error(f"Malpractice photo upload failed for attempt {attempt_id}: {e}")
+    flag = {"malpractice_type": reason, "malpractice_reason": MALPRACTICE[reason], "malpractice_photo": path}
+    done = await finalize(attempt, a, final, late, member["user_id"], flag)
+    await audit(member, "assessment_malpractice", a["id"], {"reason": reason})
     return attempt_public(done)
 
 

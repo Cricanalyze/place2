@@ -1,9 +1,11 @@
 from typing import List, Literal, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field, model_validator
+from starlette.concurrency import run_in_threadpool
 
 from core import (db, now, new_id, require_role, notify, notify_org, audit, check_eligibility, APP_STATUSES, PLACED_STATUSES)
+from storage import get_object
 
 router = APIRouter(prefix="/api/company")
 company = require_role("company")
@@ -239,7 +241,17 @@ async def list_assessments(member: dict = Depends(company)):
     for a in items:
         a["attempts"] = await db.attempts.count_documents({"assessment_id": a["id"], "status": "submitted"})
         a["passed"] = await db.attempts.count_documents({"assessment_id": a["id"], "status": "submitted", "passed": True})
+        a["flagged"] = await db.attempts.count_documents({"assessment_id": a["id"], "malpractice": True})
     return items
+
+
+@router.get("/attempts/{attempt_id}/malpractice-photo")
+async def malpractice_photo(attempt_id: str, member: dict = Depends(company)):
+    t = await db.attempts.find_one({"id": attempt_id, "company_id": member["org_id"]}, {"_id": 0, "malpractice_photo": 1})
+    if not t or not t.get("malpractice_photo"):
+        raise HTTPException(status_code=404, detail="Photo not found")
+    data, _ = await run_in_threadpool(get_object, t["malpractice_photo"])
+    return Response(content=data, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/assessments/{assessment_id}/attempts")
